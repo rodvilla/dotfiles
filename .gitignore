@@ -10,5 +10,3 @@ shell/plugins.zsh
 **/*.pyc
 config/**/node_modules/
 config/**/.git/
-
-tmux-window-sidebar/target

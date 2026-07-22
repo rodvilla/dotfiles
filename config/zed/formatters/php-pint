@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+buffer_path="${1:?missing PHP buffer path}"
+search_dir="$(dirname "$buffer_path")"
+
+while [[ "$search_dir" != "/" ]]; do
+  pint="$search_dir/vendor/bin/pint"
+
+  if [[ -x "$pint" ]]; then
+    cd "$search_dir"
+    exec "$pint" --stdin-filename="$buffer_path"
+  fi
+
+  search_dir="$(dirname "$search_dir")"
+done
+
+# Projects without a local Pint installation should save unchanged.
+cat

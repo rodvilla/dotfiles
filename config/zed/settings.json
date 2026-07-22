@@ -7,7 +7,7 @@
 // custom settings, run `zed: open default settings` from the
 // command palette (cmd-shift-p / ctrl-shift-p)
 {
-  "vim_mode": true,
+  "vim_mode": false,
   "diff_view_style": "unified",
   "cli_default_open_behavior": "new_window",
   "icon_theme": {
@@ -17,6 +17,11 @@
   },
   "session": {
     "trust_all_worktrees": true,
+  },
+  "auto_install_extensions": {
+    "php": true,
+    "blade": true,
+    "laravel": true,
   },
   "terminal": {
     "font_size": 12.0,
@@ -33,7 +38,32 @@
     "show": "never",
   },
   "file_types": {
-    "php": ["*.module"],
+    "PHP": ["*.module"],
+  },
+  "lsp": {
+    "phpactor": {
+      "initialization_options": {
+        "language_server_worse_reflection.inlay_hints.enable": true,
+        "language_server_worse_reflection.inlay_hints.types": true,
+        "language_server_worse_reflection.inlay_hints.params": true,
+      },
+    },
+    "tailwindcss-language-server": {
+      "settings": {
+        "includeLanguages": {
+          "php": "html",
+          "blade": "html",
+        },
+        "experimental": {
+          "classRegex": [
+            "class=\"([^\"]*)\"",
+            "class='([^']*)'",
+            "class=\\\"([^\\\"]*)\\\"",
+            "@class\\(\\[([^\\]]*)\\]\\)",
+          ],
+        },
+      },
+    },
   },
   "ensure_final_newline_on_save": true,
   "remove_trailing_whitespace_on_save": false,
@@ -53,26 +83,38 @@
       "format_on_save": "off",
     },
     "PHP": {
-      "language_servers": ["intelephense", "!phpactor", "!phptools", "..."],
-      // run laravel pint on save
+      "language_servers": [
+        "laravel-lsp",
+        "phpactor",
+        "!intelephense",
+        "!phpantom",
+        "!phptools",
+        "...",
+      ],
+      "document_symbols": "on",
+      "colorize_brackets": true,
+      "inlay_hints": {
+        "enabled": true,
+        "show_type_hints": true,
+        "show_parameter_hints": true,
+      },
+      "format_on_save": "on",
       "formatter": {
         "external": {
           "command": "bash",
           "arguments": [
             "-c",
-            "cat > {buffer_path} && ./vendor/bin/pint --quiet {buffer_path} && cat {buffer_path}",
+            "exec \"${DOTFILES:-${HOME}/.dotfiles}/config/zed/formatters/php-pint\" \"$1\"",
+            "--",
+            "{buffer_path}",
           ],
         },
-        // "external": {
-        //   "command": "mago",
-        //   "arguments": [
-        //     "format",
-        //     "--stdin-input",
-        //     "--stdin-filepath",
-        //     "{buffer_path}",
-        //   ],
-        // },
       },
+    },
+    "Blade": {
+      "language_servers": ["laravel-lsp", "!phpactor", "..."],
+      "document_symbols": "on",
+      "semantic_tokens": "combined",
     },
   },
   // Theme Overrides
@@ -131,4 +173,5 @@
   "indent_guides": {
     "enabled": false,
   },
+  "file_scan_inclusions": [".env*", ".gitignore", "vendor/**/*.php"],
 }
