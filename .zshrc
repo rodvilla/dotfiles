@@ -60,7 +60,7 @@ export ANDROID_HOME="$HOME/Library/Android/sdk"
 if /usr/libexec/java_home -v 17 &> /dev/null; then
   export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 fi
-export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
 
 # WakaTime
 export ZSH_WAKATIME_PROJECT_DETECTION=true

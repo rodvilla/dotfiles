@@ -29,6 +29,14 @@ foreground_templates = [
   type = 'prompt'
   alignment = 'left'
 
+  # Only render on remote shells; works inside and outside tmux.
+  [[blocks.segments]]
+  type = 'session'
+  style = 'plain'
+  template = '{{ if .SSHSession }} SSH {{ .UserName }}@{{ .HostName }} {{ end }}'
+  foreground = 'p:black'
+  background = 'p:yellow'
+
   [[blocks.segments]]
   style = 'plain'
   template = '<green>╭─</> {{ .Path }} '
