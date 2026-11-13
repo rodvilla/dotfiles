@@ -26,4 +26,13 @@ which rtk             # Verify correct binary
 All other commands are automatically rewritten by the Claude Code hook.
 Example: `git status` → `rtk git status` (transparent, 0 tokens overhead)
 
+The hook skips the WHOLE Bash call when it contains `$(...)`, a heredoc `<<`,
+`> file`, `| tee`, a `for`/`while` loop, or a pipe into grep/jq/awk/wc/xargs/cat.
+Rules:
+- Put `git diff`, `grep`, `gh`, `curl`, `wc`, `ls`, `php artisan`, `phpunit`,
+  `phpstan` in their own Bash call. Pipe only into `head` or `tail`.
+- Need the full diff of a big change (rtk truncates files over ~70 added lines): `rtk git diff --no-compact ...`.
+- Need every grep match (rtk caps 25 per file / 200 total): read the tee log path rtk prints, or `rtk proxy grep ...`.
+- `gh ... --json`, `head -c`, `gh run view`, `gh run list` are never rewritten; that is correct (lossy or by design).
+
 Refer to CLAUDE.md for full command reference.

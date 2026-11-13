@@ -85,8 +85,8 @@
     "PHP": {
       "language_servers": [
         "laravel-lsp",
-        "phpactor",
-        "!intelephense",
+        "intelephense",
+        "!phpactor",
         "!phpantom",
         "!phptools",
         "...",

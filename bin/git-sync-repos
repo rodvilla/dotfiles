@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Sync every git repo directly under a folder: fetch + prune origin, delete local
+# branches whose remote branch is gone, fast-forward the default branch (origin/HEAD).
+#   git-sync-repos ~/Developer/lawnstarter
+# Worktree dirs (.git is a file) are skipped; the main repo covers their shared refs.
+# Run daily by config/launchd/com.rodrigo.git-sync-repos.plist.
+set -euo pipefail
+
+ROOT=${1:?usage: git-sync-repos <folder>}
+
+sync_repo() {
+  local repo=$1 default current branch track stashed=
+  git -C "$repo" fetch --prune --quiet origin || return 1
+  default=$(git -C "$repo" symbolic-ref --short refs/remotes/origin/HEAD) || return 1
+  default=${default#origin/}
+  current=$(git -C "$repo" branch --show-current)
+
+  # Both paths refuse non-fast-forward updates. Local changes on the default branch
+  # are stashed around the merge, only when there is something to pull.
+  if [[ $current == "$default" ]]; then
+    if [[ -n $(git -C "$repo" status --porcelain) &&
+          $(git -C "$repo" rev-list --count "HEAD..origin/$default") -gt 0 ]]; then
+      # Fails while an earlier conflict is unresolved, so that repo waits for a human.
+      git -C "$repo" stash push --include-untracked --quiet -m "git-sync-repos $(date +%F)" ||
+        { echo "  could not stash local changes, skipped"; return 1; }
+      stashed=1
+    fi
+    git -C "$repo" merge --ff-only --quiet "origin/$default" || echo "  could not fast-forward $default"
+    # On conflict git leaves the markers in place and keeps the stash entry.
+    if [[ -n $stashed ]] && ! git -C "$repo" stash pop --quiet; then
+      echo "  CONFLICT re-applying local changes: resolve by hand, then 'git stash drop'"
+    fi
+  else
+    git -C "$repo" fetch --quiet origin "$default:$default" || echo "  could not fast-forward $default"
+  fi
+
+  # -D, not -d: squash merges on GitHub leave branches that -d calls unmerged.
+  git -C "$repo" for-each-ref --format='%(refname:short) %(upstream:track)' refs/heads |
+    while read -r branch track; do
+      if [[ $track == "[gone]" ]]; then
+        git -C "$repo" branch -D "$branch" | sed 's/^/  /' || true
+      fi
+    done
+}
+
+echo "== $(date '+%F %T') $ROOT"
+for repo in "$ROOT"/*/; do
+  [[ -d $repo.git ]] || continue
+  echo "-- $(basename "$repo")"
+  sync_repo "$repo" || echo "  FAILED"
+done

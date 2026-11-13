@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# MFA session for the lawnstarter-mfa profile (the one ~/.kube/config uses).
+# Wired as credential_process in ~/.aws/config, so aws/kubectl refresh it on demand:
+#   [profile lawnstarter-mfa]
+#   credential_process = /Users/rodrigo/.dotfiles/bin/aws-mfa-session
+# Prints credential_process JSON. Cached 11.5h; mints a new 12h session when stale.
+#   aws-mfa-session            # TOTP from: bw get totp "$BW_AWS_ITEM"
+#   aws-mfa-session 123456     # TOTP given by a human (forces refresh)
+# BW_SESSION comes from env, else from the login Keychain item "bw-session".
+set -euo pipefail
+umask 077
+
+BASE=${AWS_BASE_PROFILE:-lawnstarter}
+SERIAL=${AWS_MFA_SERIAL:-arn:aws:iam::600756176935:mfa/Bitwarden}
+BW_AWS_ITEM=${BW_AWS_ITEM:-AWS LawnStarter}
+CACHE=${AWS_MFA_CACHE:-$HOME/.aws/cli/cache/lawnstarter-mfa.json}
+mkdir -p "$(dirname "$CACHE")"
+
+fresh() { [[ -s "$CACHE" && -n $(find "$CACHE" -mmin -690) ]]; }
+
+[[ -z "${1:-}" ]] && fresh && { cat "$CACHE"; exit 0; }
+
+# Parallel kubectl calls must not each spend a TOTP: AWS rejects a reused code.
+until mkdir "$CACHE.lock" 2>/dev/null; do sleep 0.2; done
+trap 'rmdir "$CACHE.lock"' EXIT
+[[ -z "${1:-}" ]] && fresh && { cat "$CACHE"; exit 0; }
+
+if [[ -n "${1:-}" ]]; then
+  CODE=$1
+else
+  command -v bw >/dev/null || { echo "aws-mfa-session: bw not installed (brew install bitwarden-cli)" >&2; exit 1; }
+  BW_SESSION=${BW_SESSION:-$(security find-generic-password -a "$USER" -s bw-session -w 2>/dev/null || true)}
+  [[ -n "$BW_SESSION" ]] || { echo "aws-mfa-session: no BW_SESSION; run: bw unlock, then store it in Keychain item bw-session" >&2; exit 1; }
+  CODE=$(BW_SESSION=$BW_SESSION bw get totp "$BW_AWS_ITEM" --nointeraction) \
+    || { echo "aws-mfa-session: bw get totp failed (vault locked? session expired?)" >&2; exit 1; }
+fi
+
+aws sts get-session-token --profile "$BASE" \
+  --serial-number "$SERIAL" --token-code "$CODE" --duration-seconds 43200 \
+  --query '{Version:`1`,AccessKeyId:Credentials.AccessKeyId,SecretAccessKey:Credentials.SecretAccessKey,SessionToken:Credentials.SessionToken,Expiration:Credentials.Expiration}' \
+  --output json > "$CACHE.tmp"
+mv "$CACHE.tmp" "$CACHE"
+cat "$CACHE"

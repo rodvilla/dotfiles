@@ -23,3 +23,7 @@
   navigate = true  # use n and N to move between diff sections
 [merge]
   conflictStyle = zdiff3
+[includeIf "gitdir:/Users/rodrigo/Developer/lawnstarter/"]
+	path = /Users/rodrigo/.gitconfig-lawnstarter
+[includeIf "gitdir:/Users/rodrigo/.paseo/"]
+	path = /Users/rodrigo/.gitconfig-lawnstarter
