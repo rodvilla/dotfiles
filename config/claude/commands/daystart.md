@@ -3,7 +3,7 @@ name: daystart
 description: Start-of-day routine — my open PRs and review requests, my Jira tickets, Slack messages waiting on me, then launch Paseo workspaces for the items I pick
 argument-hint: "[--since 24h|48h] [--no-slack] [--dry-run]"
 disable-model-invocation: true
-allowed-tools: Bash(gh *), Bash(git *), Bash(date *), Bash(ls *), Bash(cat *), Read, Glob, Grep, AskUserQuestion, mcp__atlassian__searchJiraIssuesUsingJql, mcp__atlassian__getJiraIssue, mcp__claude_ai_Slack__slack_search_public_and_private, mcp__claude_ai_Slack__slack_read_thread, mcp__paseo__list_profiles, mcp__paseo__list_workspaces, mcp__paseo__create_workspace, mcp__paseo__create_agent, mcp__paseo__list_agents
+allowed-tools: Bash(gh *), Bash(git *), Bash(date *), Bash(ls *), Bash(cat *), Bash(jq *), Read, Glob, Grep, AskUserQuestion, mcp__plugin_atlassian_atlassian__searchJiraIssuesUsingJql, mcp__plugin_atlassian_atlassian__getJiraIssue, mcp__claude_ai_Slack__slack_search_public_and_private, mcp__claude_ai_Slack__slack_read_thread, mcp__paseo__list_profiles, mcp__paseo__list_workspaces, mcp__paseo__create_workspace, mcp__paseo__create_agent, mcp__paseo__list_agents
 ---
 
 # Day Start
@@ -15,8 +15,6 @@ Identity: GitHub `@me` (`gh api user --jq .login`), Jira `currentUser()`, Slack 
 `--since` sets the Slack and "recently updated" window, default `24h`. `--no-slack` skips section 3. `--dry-run` prints the launch plan in step 5 without creating anything.
 
 ## Step 1: Pull requests
-
-Run these in separate Bash calls (the RTK hook rewrites single commands only):
 
 ```
 gh search prs --author @me --state open --owner lawnstarter --json repository,number,title,url,updatedAt,isDraft --limit 50
@@ -77,7 +75,7 @@ Call `list_profiles` first. Use the profile whose notes mention autonomous work 
 Ask once with `AskUserQuestion`, `multiSelect: true`, one option per suggested launch (max 4 per question; ask again for the rest). Each option label is the key or PR number plus a 4-word summary.
 
 For each selected item:
-1. Resolve the repo path: `~/Developer/lawnstarter/<repository name>` for PRs. For tickets, read the component names and map them with `~/.claude/plugins/cache/lawnstarter-plugins/ls-eng/*/data/references/component-repo-mapping.md`; if the mapping is ambiguous, ask.
+1. Resolve the repo path: `~/Developer/lawnstarter/<repository name>` for PRs. For tickets, read the component names and map them with `<ls-eng>/data/references/component-repo-mapping.md`, where `<ls-eng>` is the installed version's folder: `jq -r '.plugins["ls-eng@lawnstarter-plugins"][0].installPath' ~/.claude/plugins/installed_plugins.json` (the cache also keeps older versions). If the mapping is ambiguous, ask.
 2. `create_workspace`: `isolation: worktree`; PRs use `mode: checkout-pr` with `prNumber`; tickets use `mode: branch-off`, `branchName: <key>`, `baseBranch: origin/master` (brain uses `origin/main`). `path` is the repo path.
 3. `create_agent` in that workspace: `title: "<key or PR#> — <short summary>"`, `initialPrompt` from the mapping, profile values materialized into `provider` and `settings`, `labels: { ticket: "<key>" }`, `notifyOnFinish: false`.
 4. Print one line per launch: workspace, agent title, prompt.
